@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.3/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f5f7; --panel: #ffffff; --panel-2: #f8f9fb; --line: #e5e7eb;
+    --text: #14161c; --text-dim: #6b7180; --accent: #4f5eff; --accent-soft: #eceeff;
+    --success: #16b981; --success-soft: #e7f9f2; --danger: #ef4b4b; --danger-soft: #fdecec;
+    --sidebar-bg: #14161f; --sidebar-text: #b6b9c9; --sidebar-active: #1e2130;
+    --radius: 14px; --font: 'Inter', sans-serif; --mono: 'JetBrains Mono', monospace;
+    --shadow: 0 1px 2px rgba(20,22,28,0.04), 0 8px 24px rgba(20,22,28,0.05);
+  }
+  [data-theme="dark"] {
+    --bg: #0d0e13; --panel: #14161f; --panel-2: #191b26; --line: #262938;
+    --text: #edeef3; --text-dim: #8b8fa3; --accent: #6c7bff; --accent-soft: rgba(108,123,255,0.14);
+    --success: #2dd4a7; --success-soft: rgba(45,212,167,0.12); --danger: #ff6161; --danger-soft: rgba(255,97,97,0.12);
+    --sidebar-bg: #0a0b10; --sidebar-text: #9296a8; --sidebar-active: #171927;
+    --shadow: 0 1px 2px rgba(0,0,0,0.2), 0 8px 30px rgba(0,0,0,0.35);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--text); font-family: var(--font);
+    -webkit-font-smoothing: antialiased; transition: background 0.25s ease, color 0.25s ease;
+  }
+  button, input, select { font-family: inherit; }
+  button { cursor: pointer; border: none; background: none; }
+
+  .app { display: flex; min-height: 100vh; }
+
+  /* ============ SIDEBAR ============ */
+  .sidebar {
+    width: 240px; background: var(--sidebar-bg); color: var(--sidebar-text);
+    display: flex; flex-direction: column; padding: 20px 14px; flex-shrink: 0;
+    position: sticky; top: 0; height: 100vh; transition: transform 0.25s ease;
+  }
+  .sidebar-brand { display: flex; align-items: center; gap: 10px; padding: 6px 10px 26px; color: #fff; font-weight: 700; font-size: 16px; }
+  .sidebar-brand .mark { width: 9px; height: 9px; border-radius: 3px; background: var(--accent); }
+  .nav-section-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: #565a6e; padding: 14px 12px 8px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 12px; border-radius: 10px;
+    color: var(--sidebar-text); font-size: 13.5px; font-weight: 500; transition: background 0.15s ease, color 0.15s ease;
+    text-align: left;
+  }
+  .nav-item .ic { font-size: 15px; width: 18px; text-align: center; flex-shrink: 0; }
+  .nav-item:hover { background: var(--sidebar-active); color: #fff; }
+  .nav-item.active { background: var(--accent); color: #fff; }
+  .nav-item .badge {
+    margin-left: auto; font-family: var(--mono); font-size: 10px; background: rgba(255,255,255,0.12);
+    padding: 2px 7px; border-radius: 6px;
+  }
+  .sidebar-footer {
+    margin-top: auto; padding: 12px; border-top: 1px solid rgba(255,255,255,0.08);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .sidebar-footer .avatar {
+    width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), #8a5cf6);
+    flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 700;
+  }
+  .sidebar-footer .who { font-size: 12.5px; color: #fff; font-weight: 600; }
+  .sidebar-footer .role { font-size: 11px; color: #6b6f82; }
+
+  .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 30; }
+
+  /* ============ MAIN ============ */
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+  .topbar {
+    display: flex; align-items: center; gap: 16px; padding: 16px 28px;
+    border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 20;
+  }
+  .menu-toggle { display: none; font-size: 18px; color: var(--text); padding: 6px; }
+  .topbar-search {
+    flex: 1; max-width: 360px; display: flex; align-items: center; gap: 8px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px;
+  }
+  .topbar-search input { flex: 1; background: transparent; border: none; outline: none; color: var(--text); font-size: 13.5px; }
+  .topbar-search input::placeholder { color: var(--text-dim); }
+  .topbar-search .ic { color: var(--text-dim); font-size: 14px; }
+  .topbar-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+
+  .icon-btn {
+    width: 38px; height: 38px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line);
+    color: var(--text-dim); font-size: 15px; display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .icon-btn:hover { background: var(--panel-2); color: var(--text); }
+
+  .theme-toggle { position: relative; width: 52px; height: 30px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); flex-shrink: 0; }
+  .theme-toggle .knob {
+    position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--accent); transition: transform 0.25s ease; display: flex; align-items: center; justify-content: center; font-size: 11px;
+  }
+  [data-theme="dark"] .theme-toggle .knob { transform: translateX(22px); }
+
+  .content { padding: 26px 28px 60px; max-width: 1320px; width: 100%; margin: 0 auto; }
+  .content-head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 22px; flex-wrap: wrap; gap: 14px; }
+  .content-head h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+  .content-head p { font-size: 13px; color: var(--text-dim); margin-top: 4px; }
+  .range-select {
+    background: var(--panel); border: 1px solid var(--line); color: var(--text); font-size: 13px;
+    padding: 8px 12px; border-radius: 9px; outline: none;
+  }
+
+  /* ============ STAT CARDS (reusable component pattern) ============ */
+  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 22px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .stat-card { padding: 18px 20px; }
+  .stat-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .stat-label { font-size: 12.5px; color: var(--text-dim); font-weight: 500; }
+  .stat-icon { width: 32px; height: 32px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+  .stat-value { font-size: 25px; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 6px; }
+  .stat-delta { font-family: var(--mono); font-size: 11.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; padding: 2px 0; }
+  .stat-delta.up { color: var(--success); }
+  .stat-delta.down { color: var(--danger); }
+  .stat-delta .vs { color: var(--text-dim); font-weight: 400; margin-left: 2px; }
+
+  /* ============ CHART CARDS ============ */
+  .chart-row { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .panel-card { padding: 20px 22px; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .panel-head h3 { font-size: 14.5px; font-weight: 700; }
+  .panel-head .sub { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; }
+  .legend-dots { display: flex; gap: 14px; }
+  .legend-dots span { font-size: 11.5px; color: var(--text-dim); display: flex; align-items: center; gap: 6px; }
+  .legend-dots .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .chart-wrap { height: 240px; position: relative; }
+
+  /* ============ TABLE ============ */
+  .table-card { padding: 4px 0 8px; }
+  .table-card .panel-head { padding: 18px 22px 12px; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    text-align: left; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase;
+    color: var(--text-dim); font-weight: 500; padding: 10px 22px; border-bottom: 1px solid var(--line);
+  }
+  tbody td { padding: 13px 22px; font-size: 13px; border-bottom: 1px solid var(--line); }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: var(--panel-2); }
+  .cell-user { display: flex; align-items: center; gap: 10px; }
+  .cell-user .av { width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), #8a5cf6); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 10.5px; font-weight: 700; }
+  .cell-user .name { font-weight: 600; }
+  .cell-user .email { font-size: 11.5px; color: var(--text-dim); }
+  .status-pill { font-family: var(--mono); font-size: 10.5px; font-weight: 600; padding: 4px 9px; border-radius: 6px; display: inline-block; }
+  .status-pill.paid { background: var(--success-soft); color: var(--success); }
+  .status-pill.pending { background: rgba(230,175,46,0.15); color: #e6af2e; }
+  .status-pill.failed { background: var(--danger-soft); color: var(--danger); }
+  .amount { font-family: var(--mono); font-weight: 600; }
+
+  /* ============ RESPONSIVE ============ */
+  @media (max-width: 1080px) {
+    .stat-grid { grid-template-columns: repeat(2, 1fr); }
+    .chart-row { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 860px) {
+    .sidebar { position: fixed; z-index: 40; transform: translateX(-100%); }
+    .sidebar.open { transform: translateX(0); }
+    .sidebar-overlay.show { display: block; }
+    .menu-toggle { display: flex; }
+    .topbar-search { display: none; }
+  }
+  @media (max-width: 560px) {
+    .stat-grid { grid-template-columns: 1fr; }
+    .content { padding: 20px 16px 50px; }
+    .topbar { padding: 14px 16px; }
+    thead th:nth-child(3), tbody td:nth-child(3) { display: none; }
+  }
+</style>
+</head>
+<body data-theme="light">
+
+<div class="app">
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand"><span class="mark"></span>Northlane</div>
+
+    <span class="nav-section-label">Main</span>
+    <button type="button" class="nav-item active" data-nav data-view="dashboard"><span class="ic">▤</span>Dashboard</button>
+    <button type="button" class="nav-item" data-nav data-view="analytics"><span class="ic">📈</span>Analytics</button>
+    <button type="button" class="nav-item" data-nav data-view="orders"><span class="ic">🧾</span>Orders<span class="badge">12</span></button>
+    <button type="button" class="nav-item" data-nav data-view="customers"><span class="ic">👥</span>Customers</button>
+    <button type="button" class="nav-item" data-nav data-view="products"><span class="ic">📦</span>Products</button>
+
+    <span class="nav-section-label">Manage</span>
+    <button type="button" class="nav-item" data-nav data-view="messages"><span class="ic">💬</span>Messages</button>
+    <button type="button" class="nav-item" data-nav data-view="settings"><span class="ic">⚙</span>Settings</button>
+
+    <div class="sidebar-footer">
+      <div class="avatar">JM</div>
+      <div>
+        <div class="who">Jordan Marsh</div>
+        <div class="role">Admin</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="menu-toggle" id="menuToggle">☰</button>
+      <div class="topbar-search"><span class="ic">⌕</span><input type="text" placeholder="Search anything…"></div>
+      <div class="topbar-actions">
+        <button class="icon-btn">🔔</button>
+        <div class="theme-toggle" id="themeToggle"><div class="knob" id="themeKnob">☀</div></div>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="content-head">
+        <div>
+          <h1 id="pageTitle">Overview</h1>
+          <p id="pageSubtitle">Welcome back — here's what's happening today.</p>
+        </div>
+        <select class="range-select" id="rangeSelect">
+          <option>Last 7 days</option>
+          <option selected>Last 30 days</option>
+          <option>Last 90 days</option>
+        </select>
+      </div>
+      <div id="viewRoot"></div>
+    </main>
+  </div>
+</div>
+
+<script>
+  // ===== storage w/ fallback =====
+  const memoryStore = {};
+  const storage = {
+    get(k) { try { return window.localStorage.getItem(k); } catch (e) { return memoryStore[k] ?? null; } },
+    set(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { memoryStore[k] = v; } },
+  };
+
+  // ===== theme =====
+  function applyTheme(theme) {
+    document.body.setAttribute('data-theme', theme);
+    document.getElementById('themeKnob').textContent = theme === 'dark' ? '🌙' : '☀';
+    storage.set('dashboard_theme', theme);
+    renderCharts(theme); // re-theme chart colors
+  }
+  document.getElementById('themeToggle').addEventListener('click', () => {
+    const next = document.body.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+  });
+  const savedTheme = storage.get('dashboard_theme') ||
+    (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  document.body.setAttribute('data-theme', savedTheme);
+  document.getElementById('themeKnob').textContent = savedTheme === 'dark' ? '🌙' : '☀';
+
+  // ===== sidebar (mobile) =====
+  const sidebar = document.getElementById('sidebar');
+  const overlay = document.getElementById('sidebarOverlay');
+  const pageTitle = document.getElementById('pageTitle');
+  const pageSubtitle = document.getElementById('pageSubtitle');
+  const viewRoot = document.getElementById('viewRoot');
+  const viewContent = {
+    dashboard: { title: 'Overview', subtitle: "Welcome back — here's what's happening today." },
+    analytics: { title: 'Analytics', subtitle: 'Track traffic, revenue, and conversion trends in one place.' },
+    orders: { title: 'Orders', subtitle: 'Review order volume, fulfillment, and payment status.' },
+    customers: { title: 'Customers', subtitle: 'See your most active customers and recent activity.' },
+    products: { title: 'Products', subtitle: 'Manage inventory, pricing, and top-performing items.' },
+    messages: { title: 'Messages', subtitle: 'Check incoming support requests and customer conversations.' },
+    settings: { title: 'Settings', subtitle: 'Adjust dashboard preferences and account options.' },
+  };
+
+  function dashboardView() {
+    return `
+      <div class="stat-grid" id="statGrid"></div>
+
+      <div class="chart-row">
+        <div class="card panel-card">
+          <div class="panel-head">
+            <div>
+              <h3>Revenue</h3>
+              <div class="sub">Monthly performance</div>
+            </div>
+            <div class="legend-dots">
+              <span><span class="dot" style="background:var(--accent);"></span>This period</span>
+              <span><span class="dot" style="background:var(--line);"></span>Previous</span>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="revenueChart"></canvas></div>
+        </div>
+
+        <div class="card panel-card">
+          <div class="panel-head">
+            <div>
+              <h3>Traffic sources</h3>
+              <div class="sub">Where visitors come from</div>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="sourceChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <div class="panel-head">
+          <div>
+            <h3>Recent transactions</h3>
+            <div class="sub">Latest orders across all channels</div>
+          </div>
+          <button class="icon-btn" style="width:auto; padding:0 14px; font-size:12.5px; font-weight:600; color:var(--text);">View all</button>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Customer</th><th>Order</th><th>Date</th><th>Status</th><th style="text-align:right;">Amount</th></tr>
+          </thead>
+          <tbody id="txBody"></tbody>
+        </table>
+      </div>`;
+  }
+
+  function analyticsView() {
+    return `
+      <div class="stat-grid">
+        <div class="card stat-card"><div class="stat-top"><span class="stat-label">Sessions</span><span class="stat-icon" style="background:var(--accent-soft); color:var(--accent);">↗</span></div><div class="stat-value">18.4k</div><span class="stat-delta up">↑ 9.8% <span class="vs">vs last period</span></span></div>
+        <div class="card stat-card"><div class="stat-top"><span class="stat-label">Bounce Rate</span><span class="stat-icon" style="background:var(--danger-soft); color:var(--danger);">↘</span></div><div class="stat-value">32.1%</div><span class="stat-delta up">↓ 3.2% <span class="vs">vs last period</span></span></div>
+        <div class="card stat-card"><div class="stat-top"><span class="stat-label">Avg. Session</span><span class="stat-icon" style="background:var(--success-soft); color:var(--success);">⏱</span></div><div class="stat-value">4m 12s</div><span class="stat-delta up">↑ 0.6% <span class="vs">vs last period</span></span></div>
+        <div class="card stat-card"><div class="stat-top"><span class="stat-label">CTR</span><span class="stat-icon" style="background:var(--accent-soft); color:var(--accent);">⚡</span></div><div class="stat-value">5.84%</div><span class="stat-delta up">↑ 1.1% <span class="vs">vs last period</span></span></div>
+      </div>
+      <div class="card panel-card">
+        <div class="panel-head"><div><h3>Analytics snapshot</h3><div class="sub">Traffic, engagement, and conversion trends</div></div></div>
+        <div class="chart-wrap" style="height:320px;"><canvas id="analyticsChart"></canvas></div>
+      </div>`;
+  }
+
+  function ordersView() {
+    return `
+      <div class="card table-card">
+        <div class="panel-head"><div><h3>Open orders</h3><div class="sub">Track recent purchases and fulfillment</div></div></div>
+        <table>
+          <thead>
+            <tr><th>Order</th><th>Customer</th><th>Status</th><th>Date</th><th style="text-align:right;">Total</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>#4021</td><td>Ava Kingston</td><td><span class="status-pill paid">Paid</span></td><td>Jul 13</td><td style="text-align:right;" class="amount">$248.00</td></tr>
+            <tr><td>#4020</td><td>Ravi Lal</td><td><span class="status-pill pending">Pending</span></td><td>Jul 13</td><td style="text-align:right;" class="amount">$96.50</td></tr>
+            <tr><td>#4019</td><td>Sofia Marsh</td><td><span class="status-pill failed">Failed</span></td><td>Jul 12</td><td style="text-align:right;" class="amount">$512.10</td></tr>
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  function simpleView(title, subtitle, label, value) {
+    return `
+      <div class="stat-grid">
+        <div class="card stat-card" style="grid-column:1/-1;">
+          <div class="stat-top"><span class="stat-label">${label}</span><span class="stat-icon" style="background:var(--accent-soft); color:var(--accent);">•</span></div>
+          <div class="stat-value">${value}</div>
+          <div class="stat-label">${subtitle}</div>
+        </div>
+      </div>`;
+  }
+
+  function renderView(view) {
+    if (view === 'dashboard') {
+      viewRoot.innerHTML = dashboardView();
+      document.getElementById('statGrid').innerHTML = stats.map(statCard).join('');
+      document.getElementById('txBody').innerHTML = transactions.map(txRow).join('');
+      renderCharts(document.body.getAttribute('data-theme'));
+      return;
+    }
+
+    if (view === 'analytics') {
+      viewRoot.innerHTML = analyticsView();
+      if (revenueChart) revenueChart.destroy();
+      if (sourceChart) sourceChart.destroy();
+      const analyticsChart = new Chart(document.getElementById('analyticsChart'), {
+        type: 'bar',
+        data: {
+          labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+          datasets: [{
+            label: 'Sessions',
+            data: [42, 58, 47, 64, 73, 69, 81],
+            backgroundColor: '#6c7bff',
+            borderRadius: 8,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: '#8b8fa3' }, grid: { display: false } },
+            y: { ticks: { color: '#8b8fa3' }, grid: { color: '#262938' } },
+          },
+        },
+      });
+      window.__viewChart = analyticsChart;
+      return;
+    }
+
+    if (window.__viewChart) {
+      window.__viewChart.destroy();
+      window.__viewChart = null;
+    }
+
+    if (view === 'orders') {
+      viewRoot.innerHTML = ordersView();
+      return;
+    }
+
+    if (view === 'customers') {
+      viewRoot.innerHTML = simpleView('Customers', 'See your most active customers and recent activity.', 'Customer growth', '512 active customers');
+      return;
+    }
+
+    if (view === 'products') {
+      viewRoot.innerHTML = simpleView('Products', 'Manage inventory, pricing, and top-performing items.', 'Catalog status', '128 products in stock');
+      return;
+    }
+
+    if (view === 'messages') {
+      viewRoot.innerHTML = simpleView('Messages', 'Check incoming support requests and customer conversations.', 'Inbox status', '14 unread messages');
+      return;
+    }
+
+    if (view === 'settings') {
+      viewRoot.innerHTML = simpleView('Settings', 'Adjust dashboard preferences and account options.', 'Preferences', 'All systems configured');
+      return;
+    }
+
+    viewRoot.innerHTML = dashboardView();
+    document.getElementById('statGrid').innerHTML = stats.map(statCard).join('');
+    document.getElementById('txBody').innerHTML = transactions.map(txRow).join('');
+    renderCharts(document.body.getAttribute('data-theme'));
+  }
+
+  function setActiveView(view) {
+    const current = viewContent[view] || viewContent.dashboard;
+    pageTitle.textContent = current.title;
+    pageSubtitle.textContent = current.subtitle;
+    renderView(view);
+    document.querySelectorAll('[data-nav]').forEach(button => {
+      button.classList.toggle('active', button.dataset.view === view);
+      button.setAttribute('aria-current', button.dataset.view === view ? 'page' : 'false');
+    });
+  }
+
+  document.getElementById('menuToggle').addEventListener('click', () => {
+    sidebar.classList.add('open'); overlay.classList.add('show');
+  });
+  overlay.addEventListener('click', () => { sidebar.classList.remove('open'); overlay.classList.remove('show'); });
+  document.querySelectorAll('[data-nav]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setActiveView(btn.dataset.view || 'dashboard');
+      sidebar.classList.remove('open'); overlay.classList.remove('show');
+    });
+  });
+  setActiveView('dashboard');
+
+  // ===== reusable component: stat card =====
+  function statCard({ label, value, delta, direction, icon, iconBg, iconColor }) {
+    return `
+      <div class="card stat-card">
+        <div class="stat-top">
+          <span class="stat-label">${label}</span>
+          <span class="stat-icon" style="background:${iconBg}; color:${iconColor};">${icon}</span>
+        </div>
+        <div class="stat-value">${value}</div>
+        <span class="stat-delta ${direction}">${direction === 'up' ? '↑' : '↓'} ${delta}<span class="vs">vs last period</span></span>
+      </div>`;
+  }
+
+  const stats = [
+    { label: 'Total Revenue', value: '$84,210', delta: '12.4%', direction: 'up', icon: '$', iconBg: 'var(--accent-soft)', iconColor: 'var(--accent)' },
+    { label: 'Orders', value: '2,348', delta: '4.1%', direction: 'up', icon: '🧾', iconBg: 'var(--success-soft)', iconColor: 'var(--success)' },
+    { label: 'New Customers', value: '512', delta: '2.3%', direction: 'down', icon: '👥', iconBg: 'var(--danger-soft)', iconColor: 'var(--danger)' },
+    { label: 'Conversion Rate', value: '3.42%', delta: '0.8%', direction: 'up', icon: '⚡', iconBg: 'var(--accent-soft)', iconColor: 'var(--accent)' },
+  ];
+  renderView('dashboard');
+
+  // ===== reusable component: table row =====
+  function txRow({ initials, name, email, order, date, status, amount }) {
+    return `
+      <tr>
+        <td><div class="cell-user"><div class="av">${initials}</div><div><div class="name">${name}</div><div class="email">${email}</div></div></div></td>
+        <td>${order}</td>
+        <td>${date}</td>
+        <td><span class="status-pill ${status.toLowerCase()}">${status}</span></td>
+        <td style="text-align:right;" class="amount">${amount}</td>
+      </tr>`;
+  }
+  const transactions = [
+    { initials: 'AK', name: 'Ava Kingston', email: 'ava@example.com', order: '#3921', date: 'Jul 10', status: 'Paid', amount: '$248.00' },
+    { initials: 'RL', name: 'Ravi Lal', email: 'ravi@example.com', order: '#3920', date: 'Jul 10', status: 'Pending', amount: '$96.50' },
+    { initials: 'SM', name: 'Sofia Marsh', email: 'sofia@example.com', order: '#3919', date: 'Jul 9', status: 'Paid', amount: '$512.10' },
+    { initials: 'TN', name: 'Théo Novak', email: 'theo@example.com', order: '#3918', date: 'Jul 9', status: 'Failed', amount: '$78.00' },
+    { initials: 'MP', name: 'Maya Petrov', email: 'maya@example.com', order: '#3917', date: 'Jul 8', status: 'Paid', amount: '$1,204.00' },
+    { initials: 'DC', name: 'Daniel Cho', email: 'daniel@example.com', order: '#3916', date: 'Jul 8', status: 'Paid', amount: '$362.75' },
+  ];
+  // ===== charts =====
+  let revenueChart, sourceChart;
+  function themeColors(theme) {
+    return theme === 'dark'
+      ? { grid: '#262938', text: '#8b8fa3', accent: '#6c7bff', accentSoft: 'rgba(108,123,255,0.18)', line2: '#3a3d4d' }
+      : { grid: '#eef0f3', text: '#6b7180', accent: '#4f5eff', accentSoft: 'rgba(79,94,255,0.12)', line2: '#e2e4ea' };
+  }
+
+  function renderCharts(theme) {
+    const c = themeColors(theme);
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul'];
+    const thisPeriod = [18, 22, 20, 28, 26, 32, 30];
+    const prevPeriod = [14, 16, 18, 19, 20, 22, 23];
+
+    if (revenueChart) revenueChart.destroy();
+    revenueChart = new Chart(document.getElementById('revenueChart'), {
+      type: 'line',
+      data: {
+        labels: months,
+        datasets: [
+          { label: 'This period', data: thisPeriod, borderColor: c.accent, backgroundColor: c.accentSoft, fill: true, tension: 0.4, pointRadius: 0, borderWidth: 2.5 },
+          { label: 'Previous', data: prevPeriod, borderColor: c.line2, borderDash: [4,4], fill: false, tension: 0.4, pointRadius: 0, borderWidth: 2 },
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: c.text, font: { size: 11 } } },
+          y: { grid: { color: c.grid }, ticks: { color: c.text, font: { size: 11 }, callback: v => '$' + v + 'k' } }
+        }
+      }
+    });
+
+    if (sourceChart) sourceChart.destroy();
+    sourceChart = new Chart(document.getElementById('sourceChart'), {
+      type: 'doughnut',
+      data: {
+        labels: ['Organic', 'Social', 'Referral', 'Direct'],
+        datasets: [{ data: [42, 26, 18, 14], backgroundColor: [c.accent, '#8a5cf6', '#2dd4a7', c.line2], borderWidth: 0 }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: '68%',
+        plugins: { legend: { position: 'bottom', labels: { color: c.text, font: { size: 11 }, padding: 14, usePointStyle: true, pointStyle: 'circle' } } }
+      }
+    });
+  }
+
+  renderCharts(savedTheme);
+</script>
+
+</body>
+</html>
